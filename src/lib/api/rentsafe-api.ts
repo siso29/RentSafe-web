@@ -87,6 +87,18 @@ export interface ApiLandlordApplication {
   };
 }
 
+export interface ApiCreatePropertyPayload {
+  title: string;
+  description: string;
+  propertyType: ApiPropertyType;
+  monthlyRent: number;
+  city: string;
+  area: string;
+  bedrooms: number;
+  bathrooms: number;
+  furnished: "UNFURNISHED" | "SEMI_FURNISHED" | "FURNISHED";
+}
+
 export interface ApiRecommendationItem {
   property: ApiProperty;
   score: number;
@@ -139,6 +151,13 @@ export const rentsafeApi = {
   },
 
   getProperty: (id: string) => apiFetch<ApiProperty>(`/properties/${id}`),
+
+  createProperty: (payload: ApiCreatePropertyPayload, token: string) =>
+    apiFetch<ApiProperty>("/properties", {
+      method: "POST",
+      token,
+      body: payload,
+    }),
 
   getRecommendations: (params: URLSearchParams) => {
     const qs = params.toString();
