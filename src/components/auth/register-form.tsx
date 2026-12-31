@@ -2,18 +2,27 @@
 
 import { useState, type FormEvent } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { AuthFormMessage } from "@/components/auth/auth-form-message";
 import { PasswordInput } from "@/components/auth/password-input";
 import { RoleSelector } from "@/components/auth/role-selector";
+import {
+  dashboardPathForRole,
+  useAuth,
+} from "@/components/providers/auth-provider";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { ApiError } from "@/lib/api/client";
 import {
   MIN_PASSWORD_LENGTH,
+  normalizeEthiopianPhone,
   validateRegisterForm,
 } from "@/lib/auth/validation";
 import type { RegisterValues } from "@/lib/auth/types";
 
 export function RegisterForm() {
+  const router = useRouter();
+  const { register } = useAuth();
   const [values, setValues] = useState<RegisterValues>({
     role: "tenant",
     fullName: "",
@@ -26,32 +35,44 @@ export function RegisterForm() {
   const [errors, setErrors] = useState<
     Partial<Record<keyof RegisterValues, string>>
   >({});
-  const [backendNotice, setBackendNotice] = useState(false);
+  const [apiError, setApiError] = useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setBackendNotice(false);
+    setApiError(null);
     const nextErrors = validateRegisterForm(values);
     setErrors(nextErrors);
     if (Object.keys(nextErrors).length > 0) return;
 
-    // Frontend UI preview only: never fabricate account creation or tokens.
-    setBackendNotice(true);
+    setIsSubmitting(true);
+    try {
+      const res = await register({
+        fullName: values.fullName.trim(),
+        email: values.email.trim(),
+        phone: normalizeEthiopianPhone(values.phone),
+        password: values.password,
+        role: values.role === "landlord" ? "LANDLORD" : "TENANT",
+      });
+      router.push(dashboardPathForRole(res.user.role));
+    } catch (error) {
+      setApiError(
+        error instanceof ApiError
+          ? error.message
+          : "Unable to reach the RentSafe API. Make sure rentsafe-api is running.",
+      );
+    } finally {
+      setIsSubmitting(false);
+    }
   }
 
   return (
     <form onSubmit={handleSubmit} noValidate className="space-y-4">
       <AuthFormMessage variant="info">
-        Preview UI only — account creation is not connected to the backend yet.
         Admin accounts cannot be self-registered.
       </AuthFormMessage>
 
-      {backendNotice && (
-        <AuthFormMessage variant="error">
-          Account registration is not connected yet. Your details were validated
-          locally and were not submitted or stored.
-        </AuthFormMessage>
-      )}
+      {apiError && <AuthFormMessage variant="error">{apiError}</AuthFormMessage>}
 
       <RoleSelector
         value={values.role}
@@ -136,10 +157,7 @@ export function RegisterForm() {
             aria-invalid={errors.acceptedTerms ? true : undefined}
             className="mt-1 h-4 w-4 rounded border-border accent-primary"
           />
-          <span>
-            I understand this registration form is a UI preview and does not
-            create a live account yet.
-          </span>
+          <span>I agree to the RentSafe account terms and privacy notice.</span>
         </label>
         {errors.acceptedTerms && (
           <p role="alert" className="mt-1 text-xs font-medium text-error">
@@ -148,7 +166,7 @@ export function RegisterForm() {
         )}
       </div>
 
-      <Button type="submit" size="lg" className="w-full">
+      <Button type="submit" size="lg" className="w-full" isLoading={isSubmitting}>
         Create account
       </Button>
 
