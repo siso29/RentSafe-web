@@ -18,9 +18,11 @@ import {
 } from "@/components/dashboard/dashboard-primitives";
 import { useAuth } from "@/components/providers/auth-provider";
 import { Button } from "@/components/ui/button";
+import { CreatePropertyForm } from "@/components/dashboard/create-property-form";
 import {
   rentsafeApi,
   type ApiLandlordApplication,
+  type ApiProperty,
 } from "@/lib/api/rentsafe-api";
 
 function statusTone(status: ApiLandlordApplication["status"]) {
@@ -39,6 +41,8 @@ function statusTone(status: ApiLandlordApplication["status"]) {
 export function LandlordOverviewClient() {
   const { user, token } = useAuth();
   const [applications, setApplications] = useState<ApiLandlordApplication[]>([]);
+  const [createdListings, setCreatedListings] = useState<ApiProperty[]>([]);
+  const [showCreateForm, setShowCreateForm] = useState(false);
   const [appsError, setAppsError] = useState<string | null>(null);
   const [actionId, setActionId] = useState<string | null>(null);
 
@@ -112,12 +116,28 @@ export function LandlordOverviewClient() {
           </DashboardStatusBadge>
         }
         actions={
-          <Button size="sm" disabled title="Available once landlord create form is wired">
+          <Button
+            size="sm"
+            disabled={!token}
+            title={!token ? "Sign in as a landlord to create a listing" : undefined}
+            onClick={() => setShowCreateForm((prev) => !prev)}
+          >
             <Plus className="h-4 w-4" aria-hidden="true" />
-            Add property
+            {showCreateForm ? "Close form" : "Add property"}
           </Button>
         }
       />
+
+      {showCreateForm && token && (
+        <CreatePropertyForm
+          token={token}
+          onCancel={() => setShowCreateForm(false)}
+          onCreated={(property) => {
+            setCreatedListings((prev) => [property, ...prev]);
+            setShowCreateForm(false);
+          }}
+        />
+      )}
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <DashboardStatCard
@@ -227,21 +247,41 @@ export function LandlordOverviewClient() {
 
         <DashboardSection
           title="Your listings"
-          description="Property management table will appear here once connected to the landlord listings endpoint."
+          description="Properties created in this session appear here immediately."
         >
-          <DashboardEmptyState
-            icon={Building2}
-            title="No landlord listings loaded"
-            description="Browse the public marketplace while the landlord create/edit workflow is being wired."
-            action={
-              <Link
-                href="/properties"
-                className="inline-flex h-10 items-center justify-center rounded-[10px] border border-border bg-surface px-4 text-sm font-semibold text-navy transition-colors hover:bg-background"
-              >
-                Browse public marketplace
-              </Link>
-            }
-          />
+          {createdListings.length === 0 ? (
+            <DashboardEmptyState
+              icon={Building2}
+              title="No landlord listings loaded"
+              description="Click Add property above when signed in as a landlord to publish a new listing."
+              action={
+                <Link
+                  href="/properties"
+                  className="inline-flex h-10 items-center justify-center rounded-[10px] border border-border bg-surface px-4 text-sm font-semibold text-navy transition-colors hover:bg-background"
+                >
+                  Browse public marketplace
+                </Link>
+              }
+            />
+          ) : (
+            <ul className="divide-y divide-border">
+              {createdListings.map((item) => (
+                <li key={item.id} className="flex items-center justify-between gap-3 py-3">
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-semibold text-navy">
+                      {item.title}
+                    </p>
+                    <p className="text-xs text-muted">
+                      {item.area}, {item.city} · ETB {item.monthlyRent}/mo
+                    </p>
+                  </div>
+                  <DashboardStatusBadge tone="primary">
+                    {item.status}
+                  </DashboardStatusBadge>
+                </li>
+              ))}
+            </ul>
+          )}
         </DashboardSection>
       </div>
     </div>
