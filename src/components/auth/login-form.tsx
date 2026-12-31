@@ -2,42 +2,52 @@
 
 import { useState, type FormEvent } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { AuthFormMessage } from "@/components/auth/auth-form-message";
 import { PasswordInput } from "@/components/auth/password-input";
+import {
+  dashboardPathForRole,
+  useAuth,
+} from "@/components/providers/auth-provider";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { ApiError } from "@/lib/api/client";
 import { validateLoginForm } from "@/lib/auth/validation";
 import type { LoginValues } from "@/lib/auth/types";
 
 export function LoginForm() {
+  const router = useRouter();
+  const { login } = useAuth();
   const [values, setValues] = useState<LoginValues>({ email: "", password: "" });
   const [errors, setErrors] = useState<Partial<Record<keyof LoginValues, string>>>({});
-  const [backendNotice, setBackendNotice] = useState(false);
+  const [apiError, setApiError] = useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setBackendNotice(false);
+    setApiError(null);
     const nextErrors = validateLoginForm(values);
     setErrors(nextErrors);
     if (Object.keys(nextErrors).length > 0) return;
 
-    // Frontend UI preview only: never fabricate a login session or token.
-    setBackendNotice(true);
+    setIsSubmitting(true);
+    try {
+      const res = await login(values.email.trim(), values.password);
+      router.push(dashboardPathForRole(res.user.role));
+    } catch (error) {
+      setApiError(
+        error instanceof ApiError
+          ? error.message
+          : "Unable to reach the RentSafe API. Make sure rentsafe-api is running.",
+      );
+    } finally {
+      setIsSubmitting(false);
+    }
   }
 
   return (
     <form onSubmit={handleSubmit} noValidate className="space-y-4">
-      <AuthFormMessage variant="info">
-        Preview UI only — secure sign-in will activate when the shared RentSafe
-        backend authentication service is connected.
-      </AuthFormMessage>
-
-      {backendNotice && (
-        <AuthFormMessage variant="error">
-          Sign-in is not connected yet. Your credentials were validated locally
-          and were not sent or stored anywhere.
-        </AuthFormMessage>
-      )}
+      {apiError && <AuthFormMessage variant="error">{apiError}</AuthFormMessage>}
 
       <Input
         label="Email address"
@@ -72,7 +82,7 @@ export function LoginForm() {
         </div>
       </div>
 
-      <Button type="submit" size="lg" className="w-full">
+      <Button type="submit" size="lg" className="w-full" isLoading={isSubmitting}>
         Sign in
       </Button>
 
