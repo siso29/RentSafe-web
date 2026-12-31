@@ -52,6 +52,41 @@ export interface ApiPaginatedProperties {
   };
 }
 
+export interface ApiTenantApplication {
+  id: string;
+  propertyId: string;
+  status: "PENDING" | "ACCEPTED" | "REJECTED" | "WITHDRAWN";
+  message: string | null;
+  createdAt: string;
+  property?: {
+    id: string;
+    title: string;
+    city: string;
+    area: string;
+    monthlyRent: string;
+  };
+}
+
+export interface ApiLandlordApplication {
+  id: string;
+  propertyId: string;
+  tenantId: string;
+  status: "PENDING" | "ACCEPTED" | "REJECTED" | "WITHDRAWN";
+  message: string | null;
+  createdAt: string;
+  property?: {
+    id: string;
+    title: string;
+    city: string;
+    area: string;
+  };
+  tenant?: {
+    id: string;
+    fullName: string;
+    email: string;
+  };
+}
+
 export interface ApiRecommendationItem {
   property: ApiProperty;
   score: number;
@@ -126,17 +161,17 @@ export const rentsafeApi = {
     }),
 
   listTenantApplications: (token: string) =>
-    apiFetch("/tenant/applications", { token }),
+    apiFetch<ApiTenantApplication[]>("/tenant/applications", { token }),
 
   listLandlordApplications: (token: string) =>
-    apiFetch("/landlord/applications", { token }),
+    apiFetch<ApiLandlordApplication[]>("/landlord/applications", { token }),
 
   updateApplicationStatus: (
     id: string,
     status: "ACCEPTED" | "REJECTED",
     token: string,
   ) =>
-    apiFetch(`/landlord/applications/${id}/status`, {
+    apiFetch<ApiLandlordApplication>(`/landlord/applications/${id}/status`, {
       method: "PATCH",
       token,
       body: { status },
