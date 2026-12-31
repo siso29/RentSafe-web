@@ -1,8 +1,6 @@
 import type { Metadata } from "next";
-import { SiteFooter } from "@/components/layout/site-footer";
-import { SiteHeader } from "@/components/layout/site-header";
-import { LandlordDashboardView } from "@/components/dashboards/role-dashboards";
-import { Container } from "@/components/ui/container";
+import { DashboardShellV2 } from "@/components/dashboard/dashboard-shell";
+import { LandlordOverviewClient } from "@/components/dashboard/landlord-overview-client";
 
 export const metadata: Metadata = {
   title: "Landlord Dashboard",
@@ -12,14 +10,8 @@ export const metadata: Metadata = {
 
 export default function LandlordDashboardPage() {
   return (
-    <div className="flex min-h-screen flex-col bg-background text-foreground">
-      <SiteHeader />
-      <main className="flex-1 py-8 sm:py-12">
-        <Container>
-          <LandlordDashboardView />
-        </Container>
-      </main>
-      <SiteFooter year={2026} />
-    </div>
+    <DashboardShellV2 role="landlord" activeId="overview">
+      <LandlordOverviewClient />
+    </DashboardShellV2>
   );
 }
