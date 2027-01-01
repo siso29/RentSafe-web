@@ -3,12 +3,14 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import {
+  ArrowRight,
   Building2,
   ClipboardList,
   Plus,
   ShieldCheck,
-  Wrench,
+  TrendingUp,
 } from "lucide-react";
+import { CreatePropertyForm } from "@/components/dashboard/create-property-form";
 import {
   DashboardEmptyState,
   DashboardPageHeader,
@@ -18,7 +20,6 @@ import {
 } from "@/components/dashboard/dashboard-primitives";
 import { useAuth } from "@/components/providers/auth-provider";
 import { Button } from "@/components/ui/button";
-import { CreatePropertyForm } from "@/components/dashboard/create-property-form";
 import {
   rentsafeApi,
   type ApiLandlordApplication,
@@ -50,6 +51,9 @@ export function LandlordOverviewClient() {
   const pendingCount = visibleApplications.filter(
     (app) => app.status === "PENDING",
   ).length;
+  const publishedCount = createdListings.filter(
+    (item) => item.status === "AVAILABLE",
+  ).length;
 
   useEffect(() => {
     if (!token) return;
@@ -76,10 +80,7 @@ export function LandlordOverviewClient() {
     };
   }, [token]);
 
-  async function handleStatus(
-    id: string,
-    status: "ACCEPTED" | "REJECTED",
-  ) {
+  async function handleStatus(id: string, status: "ACCEPTED" | "REJECTED") {
     if (!token) return;
     setActionId(id);
     setAppsError(null);
@@ -108,23 +109,35 @@ export function LandlordOverviewClient() {
   return (
     <div className="min-w-0 space-y-6">
       <DashboardPageHeader
-        title={user ? `${user.fullName}'s Portfolio` : "Landlord Overview"}
-        subtitle="Manage property listings, review tenant applications, and track maintenance."
+        title={user ? `Welcome back, ${user.fullName}` : "Welcome back"}
+        subtitle="Manage your property portfolio, review incoming applications, and monitor listing status."
         badge={
           <DashboardStatusBadge tone={token ? "success" : "warning"}>
             {token ? "Live API" : "UI Preview"}
           </DashboardStatusBadge>
         }
         actions={
-          <Button
-            size="sm"
-            disabled={!token}
-            title={!token ? "Sign in as a landlord to create a listing" : undefined}
-            onClick={() => setShowCreateForm((prev) => !prev)}
-          >
-            <Plus className="h-4 w-4" aria-hidden="true" />
-            {showCreateForm ? "Close form" : "Add property"}
-          </Button>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <Link
+              href="/properties"
+              className="inline-flex h-10 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-[10px] border border-border bg-surface px-4 text-sm font-semibold text-navy transition-colors hover:bg-background"
+            >
+              View properties
+              <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            </Link>
+            <Button
+              size="sm"
+              className="h-10 shrink-0 px-4"
+              disabled={!token}
+              title={
+                !token ? "Sign in as a landlord to create a listing" : undefined
+              }
+              onClick={() => setShowCreateForm((prev) => !prev)}
+            >
+              <Plus className="h-4 w-4" aria-hidden="true" />
+              {showCreateForm ? "Close form" : "Add property"}
+            </Button>
+          </div>
         }
       />
 
@@ -141,40 +154,91 @@ export function LandlordOverviewClient() {
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <DashboardStatCard
-          label="Active listings"
-          value="—"
-          meta="Awaiting portfolio endpoint"
+          label="Total properties"
+          value={createdListings.length > 0 ? String(createdListings.length) : "—"}
+          meta={
+            createdListings.length > 0
+              ? "Created in this session"
+              : "Awaiting portfolio endpoint"
+          }
           icon={Building2}
           tone="primary"
         />
         <DashboardStatCard
-          label="Pending applications"
-          value={token ? String(pendingCount) : "—"}
+          label="Published listings"
+          value={createdListings.length > 0 ? String(publishedCount) : "—"}
           meta={
-            token ? "Synced with RentSafe API" : "Sign in to review requests"
+            createdListings.length > 0
+              ? "Available in this session"
+              : "Awaiting portfolio endpoint"
           }
-          icon={ClipboardList}
+          icon={ShieldCheck}
           tone="success"
         />
         <DashboardStatCard
-          label="Open maintenance"
-          value="—"
-          meta="Awaiting API connection"
-          icon={Wrench}
+          label="Pending approvals"
+          value={token ? String(pendingCount) : "—"}
+          meta={
+            token ? "Applications awaiting review" : "Sign in to review requests"
+          }
+          icon={ClipboardList}
           tone="warning"
         />
         <DashboardStatCard
-          label="Verification status"
+          label="Occupancy rate"
           value="—"
-          meta="Review workflow pending"
-          icon={ShieldCheck}
+          meta="Not connected yet"
+          icon={TrendingUp}
           tone="neutral"
         />
       </div>
 
       <div className="grid gap-5 lg:grid-cols-[1.5fr_1fr]">
         <DashboardSection
-          title="Recent applications"
+          title="Property portfolio"
+          description="Properties created in this session appear here immediately."
+        >
+          {createdListings.length === 0 ? (
+            <DashboardEmptyState
+              icon={Building2}
+              title="No landlord listings loaded"
+              description="Sign in as a landlord and click Add property above to publish a new listing."
+              action={
+                <Link
+                  href="/properties"
+                  className="inline-flex h-10 items-center justify-center rounded-[10px] border border-border bg-surface px-4 text-sm font-semibold text-navy transition-colors hover:bg-background"
+                >
+                  Browse public marketplace
+                </Link>
+              }
+            />
+          ) : (
+            <ul className="divide-y divide-border">
+              {createdListings.map((item) => (
+                <li
+                  key={item.id}
+                  className="flex flex-col gap-2 py-3.5 sm:flex-row sm:items-center sm:justify-between"
+                >
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-semibold text-navy">
+                      {item.title}
+                    </p>
+                    <p className="text-xs text-muted">
+                      {item.area}, {item.city} · ETB {item.monthlyRent}/mo ·{" "}
+                      {item.propertyType}
+                    </p>
+                  </div>
+                  <DashboardStatusBadge tone="primary">
+                    {item.status}
+                  </DashboardStatusBadge>
+                </li>
+              ))}
+            </ul>
+          )}
+        </DashboardSection>
+
+        <DashboardSection
+          title="Application activity"
           description="Incoming tenant requests synced from the RentSafe API."
         >
           {!token ? (
@@ -212,7 +276,9 @@ export function LandlordOverviewClient() {
                     </p>
                     <p className="text-xs text-muted">
                       {app.tenant?.fullName ?? "Tenant applicant"}
-                      {app.tenant?.email ? ` · ${app.tenant.email}` : ""}
+                      {app.createdAt
+                        ? ` · ${new Date(app.createdAt).toLocaleDateString()}`
+                        : ""}
                     </p>
                   </div>
                   <div className="flex shrink-0 items-center gap-2">
@@ -239,45 +305,6 @@ export function LandlordOverviewClient() {
                       </>
                     )}
                   </div>
-                </li>
-              ))}
-            </ul>
-          )}
-        </DashboardSection>
-
-        <DashboardSection
-          title="Your listings"
-          description="Properties created in this session appear here immediately."
-        >
-          {createdListings.length === 0 ? (
-            <DashboardEmptyState
-              icon={Building2}
-              title="No landlord listings loaded"
-              description="Click Add property above when signed in as a landlord to publish a new listing."
-              action={
-                <Link
-                  href="/properties"
-                  className="inline-flex h-10 items-center justify-center rounded-[10px] border border-border bg-surface px-4 text-sm font-semibold text-navy transition-colors hover:bg-background"
-                >
-                  Browse public marketplace
-                </Link>
-              }
-            />
-          ) : (
-            <ul className="divide-y divide-border">
-              {createdListings.map((item) => (
-                <li key={item.id} className="flex items-center justify-between gap-3 py-3">
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-semibold text-navy">
-                      {item.title}
-                    </p>
-                    <p className="text-xs text-muted">
-                      {item.area}, {item.city} · ETB {item.monthlyRent}/mo
-                    </p>
-                  </div>
-                  <DashboardStatusBadge tone="primary">
-                    {item.status}
-                  </DashboardStatusBadge>
                 </li>
               ))}
             </ul>
