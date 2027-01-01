@@ -42,7 +42,13 @@ export const DASHBOARD_WORKSPACES: Record<
             href: "/admin/dashboard",
             available: true,
           },
-          { id: "properties", label: "Properties", icon: Home, available: false },
+          {
+            id: "properties",
+            label: "Properties",
+            icon: Home,
+            href: "/admin/properties",
+            available: true,
+          },
           {
             id: "approvals",
             label: "Property approvals",
@@ -103,7 +109,8 @@ export const DASHBOARD_WORKSPACES: Record<
             id: "saved",
             label: "Saved homes",
             icon: Heart,
-            available: false,
+            href: "/tenant/saved",
+            available: true,
           },
           {
             id: "recommended",
@@ -121,7 +128,8 @@ export const DASHBOARD_WORKSPACES: Record<
             id: "applications",
             label: "My applications",
             icon: ClipboardList,
-            available: false,
+            href: "/tenant/applications",
+            available: true,
           },
           {
             id: "maintenance",
@@ -161,7 +169,8 @@ export const DASHBOARD_WORKSPACES: Record<
             id: "properties",
             label: "My properties",
             icon: Home,
-            available: false,
+            href: "/landlord/properties",
+            available: true,
           },
           {
             id: "add-property",
@@ -185,7 +194,8 @@ export const DASHBOARD_WORKSPACES: Record<
             id: "applications",
             label: "Applications",
             icon: ClipboardList,
-            available: false,
+            href: "/landlord/applications",
+            available: true,
           },
           { id: "tenants", label: "Tenants", icon: Users, available: false },
           {
