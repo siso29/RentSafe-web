@@ -99,6 +99,12 @@ export interface ApiCreatePropertyPayload {
   furnished: "UNFURNISHED" | "SEMI_FURNISHED" | "FURNISHED";
 }
 
+export interface ApiAdminOverview {
+  totalProperties: number;
+  registeredUsers: number;
+  pendingApplications: number;
+}
+
 export interface ApiRecommendationItem {
   property: ApiProperty;
   score: number;
@@ -195,4 +201,7 @@ export const rentsafeApi = {
       token,
       body: { status },
     }),
+
+  getAdminOverview: (token: string) =>
+    apiFetch<ApiAdminOverview>("/admin/overview", { token }),
 };
