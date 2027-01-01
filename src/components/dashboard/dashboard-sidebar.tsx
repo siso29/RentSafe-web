@@ -27,7 +27,7 @@ export function DashboardSidebar({
       aria-label={`${config.workspaceLabel} navigation`}
       className={cn(
         "flex h-full flex-col transition-[width] duration-200 motion-reduce:transition-none",
-        collapsed ? "w-[76px]" : "w-[268px]",
+        collapsed ? "w-[76px]" : "w-[280px]",
         isNavy
           ? "bg-navy text-slate-200 border-r border-navy"
           : "bg-surface text-foreground border-r border-border",
