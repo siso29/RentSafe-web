@@ -1,11 +1,14 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import {
   Activity,
   BarChart3,
   Building2,
+  ClipboardList,
   Flag,
+  RefreshCw,
   ShieldCheck,
   Users,
 } from "lucide-react";
@@ -17,66 +20,147 @@ import {
   DashboardStatusBadge,
 } from "@/components/dashboard/dashboard-primitives";
 import { useAuth } from "@/components/providers/auth-provider";
-import { rentsafeApi } from "@/lib/api/rentsafe-api";
+import { Button } from "@/components/ui/button";
+import {
+  rentsafeApi,
+  type ApiAdminOverview,
+} from "@/lib/api/rentsafe-api";
 
 export function AdminOverviewClient() {
-  const { user } = useAuth();
-  const [totalProperties, setTotalProperties] = useState<number | null>(null);
-  const isLive = totalProperties !== null;
+  const { user, token } = useAuth();
+  const [stats, setStats] = useState<ApiAdminOverview | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
+
+  const loadOverview = useCallback(async (authToken: string) => {
+    setRefreshing(true);
+    setError(null);
+    try {
+      const data = await rentsafeApi.getAdminOverview(authToken);
+      setStats(data);
+    } catch (err: unknown) {
+      setStats(null);
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Could not load admin overview metrics.",
+      );
+    } finally {
+      setRefreshing(false);
+    }
+  }, []);
 
   useEffect(() => {
+    if (!token) return;
     let active = true;
     rentsafeApi
-      .listProperties(new URLSearchParams({ limit: "1" }))
-      .then((res) => {
-        if (active) setTotalProperties(res.meta.total);
+      .getAdminOverview(token)
+      .then((data) => {
+        if (active) {
+          setStats(data);
+          setError(null);
+        }
       })
-      .catch(() => {
-        if (active) setTotalProperties(null);
+      .catch((err: unknown) => {
+        if (active) {
+          setStats(null);
+          setError(
+            err instanceof Error
+              ? err.message
+              : "Could not load admin overview metrics.",
+          );
+        }
       });
     return () => {
       active = false;
     };
-  }, []);
+  }, [token]);
+
+  const isLive = Boolean(token && stats);
 
   return (
     <div className="min-w-0 space-y-6">
       <DashboardPageHeader
-        title={user ? `Admin Console — ${user.fullName}` : "Admin Overview"}
-        subtitle="Platform moderation, property verification queues, and marketplace operations."
+        title="Overview"
+        subtitle={
+          user
+            ? `Signed in as ${user.fullName} · Platform moderation & operations.`
+            : "Platform moderation, property verification, and marketplace operations."
+        }
         badge={
           <DashboardStatusBadge tone={isLive ? "success" : "warning"}>
-            {isLive ? "Live API" : "UI Preview"}
+            {isLive ? "Live API" : token ? "Unavailable" : "Sign in required"}
           </DashboardStatusBadge>
         }
+        actions={
+          token ? (
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={refreshing}
+              onClick={() => void loadOverview(token)}
+            >
+              <RefreshCw
+                className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`}
+                aria-hidden="true"
+              />
+              Refresh
+            </Button>
+          ) : (
+            <Link
+              href="/login"
+              className="inline-flex h-10 shrink-0 items-center justify-center rounded-[10px] bg-primary px-4 text-sm font-semibold text-white transition-colors hover:bg-primary-hover"
+            >
+              Admin sign in
+            </Link>
+          )
+        }
       />
+
+      {error && (
+        <p className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-danger">
+          {error}
+        </p>
+      )}
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <DashboardStatCard
           label="Total properties"
-          value={isLive ? String(totalProperties) : "—"}
-          meta={isLive ? "Fetched from RentSafe API" : "Awaiting API connection"}
+          value={isLive ? String(stats!.totalProperties) : "—"}
+          meta={
+            isLive
+              ? "From /api/admin/overview"
+              : "Requires admin session"
+          }
           icon={Building2}
           tone="primary"
         />
         <DashboardStatCard
-          label="Pending approvals"
-          value="—"
-          meta="Moderation queue pending"
-          icon={ShieldCheck}
-          tone="warning"
-        />
-        <DashboardStatCard
           label="Registered users"
-          value="—"
-          meta="Admin users endpoint pending"
+          value={isLive ? String(stats!.registeredUsers) : "—"}
+          meta={
+            isLive
+              ? "From /api/admin/overview"
+              : "Requires admin session"
+          }
           icon={Users}
           tone="success"
         />
         <DashboardStatCard
+          label="Pending applications"
+          value={isLive ? String(stats!.pendingApplications) : "—"}
+          meta={
+            isLive
+              ? "From /api/admin/overview"
+              : "Requires admin session"
+          }
+          icon={ClipboardList}
+          tone="warning"
+        />
+        <DashboardStatCard
           label="Open reports"
           value="—"
-          meta="Moderation workflow pending"
+          meta="Endpoint not yet available"
           icon={Flag}
           tone="danger"
         />
@@ -85,35 +169,35 @@ export function AdminOverviewClient() {
       <div className="grid gap-5 lg:grid-cols-[1.5fr_1fr]">
         <DashboardSection
           title="Marketplace analytics"
-          description="Live listing volume and application trends will appear once connected to backend telemetry."
+          description="Historical trends will appear once telemetry endpoints are added."
         >
           <DashboardEmptyState
             icon={BarChart3}
-            title="Analytics unavailable in preview mode"
-            description="No fabricated charts or sample metrics are shown. Connect the admin analytics endpoint to populate live data."
+            title="No historical trend data available"
+            description="No fabricated charts are displayed. Connect a time-series analytics endpoint to populate trends."
           />
         </DashboardSection>
 
         <DashboardSection
           title="Recent platform activity"
-          description="Moderation events and audit logs will stream here."
+          description="Audit events will stream here once available."
         >
           <DashboardEmptyState
             icon={Activity}
             title="No audit events loaded"
-            description="Administrative actions will be recorded and displayed here once connected."
+            description="Administrative events are not yet exposed by the backend API."
           />
         </DashboardSection>
       </div>
 
       <DashboardSection
         title="Property approval queue"
-        description="Pending landlord listings requiring review before appearing as verified."
+        description="Pending landlord listings requiring moderation review."
       >
         <DashboardEmptyState
           icon={ShieldCheck}
-          title="Approval queue is not connected yet"
-          description="Connect the NestJS moderation endpoints to review, approve, or reject submitted listings."
+          title="Approval queue endpoint not connected"
+          description="Backend moderation review endpoints are required before approving or rejecting listings here."
         />
       </DashboardSection>
     </div>
